@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+enum UserRole {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum ExamStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id         Int      @id @default(autoincrement())
+  name       String
+  email      String   @unique
+  password   String
+  role       UserRole
+  phone      String?
+  created_at DateTime @default(now())
+}
+
+model Class {
+  id         Int       @id @default(autoincrement())
+  name       String    @unique   // "Class 10", "Class 12"
+  sections   Section[]
+  subjects   Subject[]
+  created_at DateTime  @default(now())
+}
+
+model Section {
+  id         Int       @id @default(autoincrement())
+  name       String                // "A", "B", "C"
+  class_id   Int
+  class      Class     @relation(fields: [class_id], references: [id])
+  teacher_id Int?                  // class teacher
+  students   Student[]
+  disabled   Boolean   @default(false)
+  created_at DateTime  @default(now())
+
+  @@unique([class_id, name])
+}
+
+model Subject {
+  id         Int      @id @default(autoincrement())
+  name       String
+  class_id   Int
+  class      Class    @relation(fields: [class_id], references: [id])
+  teacher_id Int?              // subject teacher
+  exams      Exam[]
+  created_at DateTime @default(now())
+
+  @@unique([class_id, name])
+}
+
+model Student {
+  id           Int      @id @default(autoincrement())
+  name         String
+  roll_number  String
+  section_id   Int
+  section      Section  @relation(fields: [section_id], references: [id])
+  parent_phone String
+  results      Result[]
+  disabled     Boolean  @default(false)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  @@unique([section_id, roll_number])
+  @@index([section_id])
+}
+
+model Exam {
+  id          Int        @id @default(autoincrement())
+  name        String                   // "Mid Term", "Final"
+  subject_id  Int
+  subject     Subject    @relation(fields: [subject_id], references: [id])
+  total_marks Int
+  date        DateTime   @db.Date
+  status      ExamStatus @default(UPCOMING)
+  results     Result[]
+  created_at  DateTime   @default(now())
+  updated_at  DateTime   @updatedAt
+
+  @@unique([subject_id, name])
+}
+
+model Result {
+  id          Int      @id @default(autoincrement())
+  student_id  Int
+  exam_id     Int
+  student     Student  @relation(fields: [student_id], references: [id])
+  exam        Exam     @relation(fields: [exam_id], references: [id])
+  marks       Float
+  grade       String?             // Auto-calculated
+  remarks     String?
+  created_at  DateTime @default(now())
+
+  @@unique([student_id, exam_id])
+  @@index([exam_id])
+}
